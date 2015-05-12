@@ -73,6 +73,8 @@ We want a ratings_by_movie table
 
 Start Spark Shell and import classes (see above)
 
+Create Case Class, Read and Write
+
     case class Rating (userid:Long, movieid:Long, rating:Double, time: java.util.Date)
     val ratingsByUser = sc.cassandraTable[Rating]("movie","ratings_by_user")
     ratingsByUser.saveToCassandra("movie","ratings_by_movie")
@@ -88,6 +90,8 @@ We want a tags_by_movie table
 ### 2. Spark Shell
 
 Start Spark Shell and import classes (see above)
+
+Create Case Class, Read and Write
 
     case class Tag(userid:Long,movieid:Long,tag:String,time:java.util.Date)
     val tagsByUser = sc.cassandraTable[Tag]("movie","tags_by_user")
