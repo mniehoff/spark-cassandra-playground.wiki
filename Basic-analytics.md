@@ -79,7 +79,8 @@ Caching for further requests
     val movieIdsWithTitle = movies.map{case Movie(m,g,t,y) => (m,t)}
     movieIdsWithTag.join(movieIdsWithTitle).map(e => e._2._2).distinct.collect.foreach(println)
 
-**All tags for Movie „Lord of the Rings: The Two Towers, The"
+**All tags for Movie „Lord of the Rings: The Two Towers, The"**
+
     val movieId = movies.filter{case Movie(i,g,t,y) => t == "Lord of the Rings: The Two Towers, The"}.map{case Movie(i,g,t,y) => i}.first
     val tags = sc.cassandraTable[String]("movie","tags_by_movie").select("tag").where("movieId = " +movieId)
 
@@ -92,14 +93,14 @@ Caching for further requests
 **Movie with best rating**
 
     val ratingsByMovie = sc.cassandraTable[Rating]("movie","ratings_by_movie").cache
-ratingsByMovie.map{case Rating(u,m,r,t) => (m,r)}.mapValues(r => (r,1)).reduceByKey((x,y) => (x._1 + y._1,x._2 + y._2)).map{case (k,v) => (k, v._1 / v._2.toFloat)}.sortBy(-_._2)
+    ratingsByMovie.map{case Rating(u,m,r,t) => (m,r)}.mapValues(r => (r,1)).reduceByKey((x,y) => (x._1 + y._1,x._2 + y._2)).map{case (k,v) => (k, v._1 / v._2.toFloat)}.sortBy(-_._2)
 
 a lot of movies rated 5.0, new condition: at least 50 votes!
 
     val movieIdsWithRating = ratingsByMovie.map{case Rating(u,m,r,t) => (m,r)}.mapValues(r => (r,1)).reduceByKey((x,y) => (x._1 + y._1,x._2 + y._2)).filter{case (k,v) => v._2 >= 50}.map{case (k,v) => (k, v._1 / v._2.toFloat)} // .sortBy(-_._2)
     val movieIdsWithTitle = movies.map{case Movie(m,g,t,y) => (m,t)}
     val highestMovies = movieIdsWithRating.join(movieIdsWithTitle).map{case (i,(r,t)) => (t,r)}.sortBy(-_._2)
-highestMovies.mapValues(v => "%.2f".format(v)).collect.foreach(println)
+    highestMovies.mapValues(v => "%.2f".format(v)).collect.foreach(println)
 
 **Movie with worst rating**
 
@@ -114,29 +115,33 @@ see above, just change the sortBy
 
 ### User, Tags, Ratings, Movie
 
-Filmtitel und Jahr zu allen Filmen, die der User 65157 bewertet hat
-val ratingsByUser = sc.cassandraTable[Long]("movie","ratings_by_user").where("userid=65157").select("movieid").map(v => (v,1))
-val movieIdsWithTitle = movies.map{case Movie(m,g,t,y) => (m,(t,y))}
-ratingsByUser.join(movieIdsWithTitle).map{case (m,(r,(t,y))) => (t,y)}
+**titles and year for all movies rated by User `65157`**
 
-Durchschnittliche Anzahl Ratings pro User
-val ratingsOnlyUser = sc.cassandraTable[Long]("movie","ratings_by_user").select("userid").cache
-val userCount = ratingsOnlyUser.distinct().count
-val ratingCount ratingsOnlyUser.count // 21063128
-val ratingPerUser = ratingCount / userCount.toFloat
+    val ratingsByUser = sc.cassandraTable[Long]("movie","ratings_by_user").where("userid=65157").select("movieid").map(v => (v,1))
+    val movieIdsWithTitle = movies.map{case Movie(m,g,t,y) => (m,(t,y))}
+    ratingsByUser.join(movieIdsWithTitle).map{case (m,(r,(t,y))) => (t,y)}
 
-Durchschnittliche Anzahl Tags Pro User
-val tagsOnlyUser = sc.cassandraTable[Long]("movie","tags_by_user").select("userid").cache
-val userCount = tagsOnlyUser.distinct().count
-val tagCount tagsOnlyUser.count // 470508
-val tagPerUser = tagCount / userCount.toFloat
+**Average count of ratings per User**
 
-Durchschnittliches Rating aller User über alle Filme
-val allRatings = sc.cassandraTable[Long]("movie","ratings_by_movie").select("rating")
-allRatings.reduce(_+_) / allRatings.count.toFloat // allRatings.count => 21063128
+    val ratingsOnlyUser = sc.cassandraTable[Long]("movie","ratings_by_user").select("userid").cache
+    val userCount = ratingsOnlyUser.distinct().count
+    val ratingCount ratingsOnlyUser.count // 21063128
+    val ratingPerUser = ratingCount / userCount.toFloat
 
-Anzahl aktive User (aktiv: mindestens 1 Rating & 1 Tag)
+**Average count of tags per User**
 
-val ratingsOnlyUser = sc.cassandraTable[Long]("movie","ratings_by_user").select("userid").cache
-val tagsOnlyUser = sc.cassandraTable[Long]("movie","tags_by_user").select("userid").cache
-val count = tagsOnlyUser.collect.toSet.intersect(ratingsOnlyUser.collect.toSet).size
+    val tagsOnlyUser = sc.cassandraTable[Long]("movie","tags_by_user").select("userid").cache
+    val userCount = tagsOnlyUser.distinct().count
+    val tagCount tagsOnlyUser.count // 470508
+    val tagPerUser = tagCount / userCount.toFloat
+
+**Average rating of all users on all movies**
+
+    val allRatings = sc.cassandraTable[Long]("movie","ratings_by_movie").select("rating")
+    allRatings.reduce(_+_) / allRatings.count.toFloat // allRatings.count => 21063128
+
+**Count of active Users (activ: at least 1 rating and 1 tag)**
+
+    val ratingsOnlyUser = sc.cassandraTable[Long]("movie","ratings_by_user").select("userid").cache
+    val tagsOnlyUser = sc.cassandraTable[Long]("movie","tags_by_user").select("userid").cache
+    val count = tagsOnlyUser.collect.toSet.intersect(ratingsOnlyUser.collect.toSet).size
